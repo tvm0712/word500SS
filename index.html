@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>單字神射手 - 國中會考單字版</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Press+Start+2P&display=swap');
+
+        :root {
+            --primary: #00ffcc;
+            --danger: #ff0055;
+            --warning: #ffcc00;
+            --success: #39ff14;
+            --bg: #0f172a;
+            --ui-bg: rgba(15, 23, 42, 0.95);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg);
+            font-family: 'Noto Sans TC', sans-serif;
+            color: white;
+            touch-action: none;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 5;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .hud-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: auto;
+            width: 100%;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--ui-bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            transition: opacity 0.3s;
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            color: var(--primary);
+            text-shadow: 4px 4px 0 #005f4c;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid var(--primary);
+            max-width: 90%;
+            width: 400px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .group-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+
+        .checkbox-label:hover {
+            background: rgba(0, 255, 204, 0.2);
+        }
+
+        .checkbox-label input {
+            margin-right: 10px;
+            accent-color: var(--primary);
+            transform: scale(1.2);
+        }
+
+        /* Buttons */
+        button {
+            background: var(--primary);
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 4px 0 #00a388;
+            transition: transform 0.1s;
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #00a388;
+        }
+
+        /* Skill Buttons Container */
+        .skills-container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .skill-btn {
+            border-radius: 12px;
+            width: 100px;
+            height: 80px;
+            padding: 5px;
+            font-size: 10px;
+            font-family: 'Press Start 2P', cursive;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            border: 2px solid rgba(255,255,255,0.5);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.1s;
+        }
+
+        .skill-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Slow Motion Skill */
+        #skill-slow {
+            background: linear-gradient(135deg, #333399, #000033);
+            box-shadow: 0 0 10px #333399;
+        }
+
+        /* Bomb Skill */
+        #skill-bomb {
+            background: #333; /* Default disabled state */
+            box-shadow: none;
+            border-color: #555;
+        }
+
+        #skill-bomb.ready {
+            background: linear-gradient(135deg, #ffcc00, #ff5500);
+            box-shadow: 0 0 15px #ffcc00;
+            border-color: #fff;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 15px #ffcc00; }
+            50% { box-shadow: 0 0 25px #ffcc00; }
+            100% { box-shadow: 0 0 15px #ffcc00; }
+        }
+
+        .skill-progress {
+            width: 100%;
+            height: 5px;
+            background: #000;
+            margin-top: 5px;
+            border-radius: 2px;
+        }
+        
+        .skill-bar {
+            height: 100%;
+            background: #fff;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .tutorial {
+            font-size: 0.9rem;
+            color: #ccc;
+            margin-bottom: 15px;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        #score-display { color: var(--primary); }
+        #health-display { color: var(--danger); }
+        
+        /* Volume Toggle */
+        #volume-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 10px;
+            font-size: 20px;
+            cursor: pointer;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            box-shadow: none;
+            z-index: 20;
+        }
+
+        /* Floating Text Animation */
+        .floater {
+            position: absolute;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 1.5s ease-out forwards;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1.2); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Volume Control -->
+    <button id="volume-btn" onclick="toggleMute()">🔊</button>
+
+    <!-- In-Game UI -->
+    <div id="ui-layer">
+        <div class="hud-top">
+            <div id="score-display">SCORE: 0</div>
+            <div id="health-display">HP: 100%</div>
+        </div>
+        
+        <div class="hud-bottom">
+            <div id="combo-display" style="color: yellow; font-family: 'Press Start 2P'; font-size: 14px; text-shadow: 2px 2px 0 #000;"></div>
+            
+            <div class="skills-container">
+                <!-- Bomb Skill -->
+                <button id="skill-bomb" class="skill-btn" onclick="activateBomb()" disabled>
+                    <span>EMP</span>
+                    <span id="bomb-status" style="font-size:9px; margin-top:2px;">0/5</span>
+                    <div class="skill-progress"><div id="bomb-bar" class="skill-bar" style="background: #ffcc00;"></div></div>
+                </button>
+
+                <!-- Slow Motion Skill -->
+                <button id="skill-slow" class="skill-btn" onclick="activateSlowMo()">
+                    <span>SLOW</span>
+                    <span id="skill-cooldown" style="font-size:9px; margin-top:2px;">READY</span>
+                    <div class="skill-progress"><div id="slow-bar" class="skill-bar" style="width: 100%;"></div></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="menu-screen" class="screen">
+        <h1>單字神射手<br><span style="font-size:0.5em; color: white;">Vocabulary Sniper</span></h1>
+        
+        <div class="panel">
+            <p class="tutorial">
+                任務：射擊單字中<strong style="color: #ff5555">錯誤的字母</strong>！<br>
+                例如：Ap<span style="color:#ff5555">k</span>ple (射擊 k)<br>
+                <br>
+                ✨ 淨化後會朗讀單字，請打開聲音！<br>
+                💡 <strong style="color: #ffcc00">EMP 技能</strong>: 每學會 5 個單字可充能。
+            </p>
+            <h3 style="border-bottom: 1px solid #555; padding-bottom:5px;">選擇練習範圍</h3>
+            <div class="group-selector" id="group-selector">
+                <!-- Checkboxes generated by JS -->
+            </div>
+        </div>
+
+        <button onclick="startGame()">START MISSION</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="screen hidden">
+        <h1 style="color: var(--danger)">GAME OVER</h1>
+        <div class="panel" style="text-align: center;">
+            <p>本次得分</p>
+            <h2 id="final-score" style="font-size: 3rem; margin: 10px 0; color: var(--primary)">0</h2>
+            <p id="final-stats"></p>
+        </div>
+        <button onclick="showMenu()">PLAY AGAIN</button>
+    </div>
+
+<script>
+/**
+ * DATA SOURCE
+ */
+const rawData = `
+Able,adj.,能夠...的
+About,prep.,關於 / 大約
+Above,prep.,在...之上
+Abroad,adv.,在國外
+Absent,adj.,缺席的
+Accept,v.,接受
+Accident,n.,意外
+Across,prep.,橫越
+Act,v.,行動 / 演戲
+Action,n.,動作 / 行動
+Active,adj.,活躍的 / 積極的
+Actor,n.,男演員
+Actress,n.,女演員
+Add,v.,增加
+Address,n.,地址
+Admire,v.,欽佩 / 欣賞
+Admit,v.,承認
+Adult,n.,成人
+Advice,n.,建議
+Afraid,adj.,害怕的
+After,prep.,在...之後
+Afternoon,n.,下午
+Again,adv.,再次
+Against,prep.,反對 / 違反
+Age,n.,年齡
+Ago,adv.,...以前
+Agree,v.,同意
+Ahead,adv.,在前 / 向前
+Air,n.,空氣
+Airplane,n.,飛機
+Airport,n.,機場
+Alive,adj.,活著的
+All,adj.,全部的
+Allow,v.,允許
+Almost,adv.,幾乎
+Alone,adj.,單獨的
+Along,prep.,沿著
+Already,adv.,已經
+Also,adv.,也
+Although,conj.,雖然
+Always,adv.,總是
+Among,prep.,在...之中
+Angry,adj.,生氣的
+Animal,n.,動物
+Another,adj.,另一個
+Answer,n./v.,答案 / 回答
+Any,adj.,任何的
+Anything,pron.,任何事物
+Apartment,n.,公寓
+Apologize,v.,道歉
+Apple,n.,蘋果
+Appreciate,v.,感激 / 欣賞
+Area,n.,區域 / 地區
+Argue,v.,爭論
+Arm,n.,手臂
+Around,prep.,在...周圍
+Arrive,v.,到達
+Art,n.,藝術
+Article,n.,文章
+Asleep,adj.,睡著的
+Assistant,n.,助理
+Assume,v.,假定 / 假設
+At,prep.,在
+Attack,v.,攻擊
+August,n.,八月
+Aunt,n.,姑母/姨母/伯母
+Autumn,n.,秋天
+Available,adj.,可得到的 / 有空的
+Avoid,v.,避免
+Away,adv.,遠離
+Baby,n.,嬰兒
+Back,n./adv.,背部 / 後面
+Bad,adj.,壞的
+Bake,v.,烘烤
+Balcony,n.,陽台
+Banana,n.,香蕉
+Bank,n.,銀行
+Barbecue,n.,烤肉
+Baseball,n.,棒球
+Basket,n.,籃子
+Basketball,n.,籃球
+Bath,n.,洗澡
+Beach,n.,海灘
+Beautiful,adj.,美麗的
+Because,conj.,因為
+Become,v.,變成
+Bed,n.,床
+Bedroom,n.,臥房
+Beef,n.,牛肉
+Believe,v.,相信
+Below,prep.,在...之下
+Beside,prep.,在...旁邊
+Between,prep.,在...之間
+Big,adj.,大的
+Bike,n.,腳踏車
+Bird,n.,鳥
+Birthday,n.,生日
+Bite,v.,咬
+Black,n./adj.,黑色
+Blanket,n.,毯子
+Blind,adj.,瞎的
+Blue,n./adj.,藍色
+Boat,n.,小船
+Body,n.,身體
+Book,n./v.,書 / 預訂
+Bored,adj.,感到無聊的
+Boring,adj.,枯燥無趣的
+Both,pron./adj.,兩者都
+Bottle,n.,瓶子
+Bottom,n.,底部
+Bow,v.,鞠躬
+Boy,n.,男孩
+Brave,adj.,勇敢的
+Bread,n.,麵包
+Breakfast,n.,早餐
+Bridge,n.,橋
+Bright,adj.,明亮的
+Bring,v.,帶來
+Brother,n.,兄弟
+Brown,n./adj.,咖啡色
+Build,v.,建造
+Building,n.,建築物
+Bus,n.,公車
+Busy,adj.,忙碌的
+But,conj.,但是
+Buy,v.,買
+By,prep.,經由 / 在...旁邊
+Cake,n.,蛋糕
+Call,v./n.,打電話 / 呼叫
+Camera,n.,照相機
+Camp,v./n.,露營
+Can,aux./n.,能夠 / 罐頭
+Candle,n.,蠟燭
+Candy,n.,糖果
+Cap,n.,帽子
+Car,n.,汽車
+Card,n.,卡片
+Care,v./n.,關心 / 在乎
+Careful,adj.,小心的
+Carry,v.,攜帶 / 搬運
+Cat,n.,貓
+Celebrate,v.,慶祝
+Cell phone,n.,手機
+Center,n.,中心
+Century,n.,世紀
+Chair,n.,椅子
+Chance,n.,機會
+Change,v./n.,改變 / 零錢
+Cheap,adj.,便宜的
+Check,v./n.,檢查 / 支票
+Chicken,n.,雞肉 / 小雞
+Child,n.,小孩
+Chocolate,n.,巧克力
+Choose,v.,選擇
+Christmas,n.,聖誕節
+Church,n.,教堂
+City,n.,城市
+Class,n.,班級 / 課
+Classmate,n.,同班同學
+Clean,adj./v.,乾淨的 / 打掃
+Clear,adj.,清楚的
+Climb,v.,爬
+Clock,n.,時鐘
+Close,v./n.,關閉 / 靠近的
+Clothes,n.,衣服
+Cloud,n.,雲
+Coat,n.,外套
+Coffee,n.,咖啡
+Cold,adj./n.,寒冷的 / 感冒
+Collect,v.,收集
+Color,n.,顏色
+Come,v.,來
+Comfortable,adj.,舒適的
+Common,adj.,常見的 / 共同的
+Computer,n.,電腦
+Confirm,v.,證實 / 確認
+Consider,v.,考慮
+Continue,v.,繼續
+Cook,v./n.,煮 / 廚師
+Cool,adj.,涼爽的 / 酷的
+Corner,n.,角落
+Correct,adj.,正確的
+Cost,n./v.,價值 / 花費
+Cotton,n.,棉花
+Country,n.,國家 / 鄉村
+Course,n.,課程 / 過程
+Cousin,n.,堂(表)兄弟姊妹
+Cover,v./n.,覆蓋 / 封面
+Cow,n.,母牛
+Crazy,adj.,瘋狂的
+Create,v.,創造
+Cross,v./n.,跨越 / 十字架
+Cry,v.,哭
+Cup,n.,杯子
+Cut,v.,切
+Cute,adj.,可愛的
+Daily,adj.,每日地
+Dance,v.,跳舞
+Danger,n.,危險
+Dangerous,adj.,危險的
+Dark,adj.,黑暗的
+Date,n.,日期
+Daughter,n.,女兒
+Day,n.,日子
+Dead,adj.,死的
+Deal,v./n.,處理 / 交易
+Dear,adj.,親愛的
+Death,n.,死亡
+December,n.,十二月
+Decide,v.,決定
+Deep,adj.,深的
+Delicious,adj.,美味的
+Dentist,n.,牙醫
+Dept. store,n.,百貨公司
+Describe,v.,描寫
+Desk,n.,書桌
+Dictionary,n.,字典
+Die,v.,死亡
+Different,adj.,不同的
+Difficult,adj.,困難的
+Dinner,n.,晚餐
+Dirty,adj.,骯髒的
+Discuss,v.,討論
+Dish,n.,盤子 / 菜餚
+Do,v.,做
+Doctor,n.,醫生
+Dog,n.,狗
+Doll,n.,洋娃娃
+Dollar,n.,元
+Door,n.,門
+Doubt,v.,懷疑
+Down,adv.,向下
+Draw,v.,畫
+Dream,n./v.,夢 / 夢想
+Dress,n./v.,洋裝 / 穿衣
+Drink,v./n.,喝 / 飲料
+Drive,v.,駕駛
+Driver,n.,司機
+Drop,v.,掉落
+Dry,adj./v.,乾的 / 弄乾
+During,prep.,在...期間
+Each,adj.,每一
+Ear,n.,耳朵
+Early,adj./adv.,早的
+Earth,n.,地球
+East,n.,東方
+Easy,adj.,容易的
+Eat,v.,吃
+Egg,n.,蛋
+Eight,num.,八
+Either,adj./adv.,兩者之一
+Elephant,n.,大象
+Eleven,num.,十一
+Else,adv.,其他
+Email,n./v.,電子郵件
+End,n./v.,結束
+Engineer,n.,工程師
+English,n./adj.,英語
+Enjoy,v.,享受
+Enough,adj./adv.,足夠的
+Enter,v.,進入
+Environ.,n.,環境
+Even,adv.,甚至
+Evening,n.,傍晚
+Ever,adv.,曾經
+Every,adj.,每一
+Everyone,pron.,每個人
+Example,n.,例子
+Excited,adj.,感興奮的
+Exciting,adj.,令人興奮的
+Excuse,v./n.,原諒 / 藉口
+Exercise,n./v.,運動 / 練習
+Expensive,adj.,昂貴的
+Experience,n.,經驗
+Explain,v.,解釋
+Eye,n.,眼睛
+Face,n./v.,臉 / 面對
+Fact,n.,事實
+Fail,v.,失敗 / 不及格
+Fall,v./n.,落下 / 秋天
+Family,n.,家庭
+Famous,adj.,有名的
+Far,adj.,遠的
+Farmer,n.,農夫
+Fast,adj.,快的
+Fat,adj.,胖的
+Father,n.,父親
+Favorite,adj.,最喜愛的
+Feel,v.,感覺
+Festival,n.,節慶
+Few,adj.,很少
+Fifteen,num.,十五
+Find,v.,找到
+Fine,adj.,好的
+Finger,n.,手指
+Finish,v.,完成
+Fire,n.,火
+First,adj.,第一
+Fish,n.,魚
+Five,num.,五
+Floor,n.,地板
+Flower,n.,花
+Fly,v.,飛
+Follow,v.,跟隨
+Food,n.,食物
+Foot,n.,腳
+Foreign,adj.,外國的
+Forget,v.,忘記
+Fork,n.,叉子
+Four,num.,四
+Free,adj.,空閒的
+Fresh,adj.,新鮮的
+Friend,n.,朋友
+From,prep.,從
+Fruit,n.,水果
+Full,adj.,飽的
+Fun,n.,樂趣
+Funny,adj.,好笑的
+Future,n.,未來
+Game,n.,遊戲
+Garden,n.,花園
+General,adj.,一般的
+Get,v.,得到
+Ghost,n.,鬼
+Gift,n.,禮物
+Girl,n.,女孩
+Give,v.,給
+Glad,adj.,高興的
+Glass,n.,玻璃杯
+Glasses,n.,眼鏡
+Glove,n.,手套
+Go,v.,去
+Goal,n.,目標
+God,n.,神
+Gold,n.,黃金
+Good,adj.,好的
+Goodbye,int.,再見
+Grade,n.,成績
+Gram,n.,公克
+Grandpa,n.,祖父
+Grandma,n.,祖母
+Grape,n.,葡萄
+Grass,n.,草
+Gray,n.,灰色
+Great,adj.,很棒的
+Green,n.,綠色
+Grow,v.,成長
+Guava,n.,番石榴
+Guess,v.,猜測
+Guest,n.,客人
+Guitar,n.,吉他
+Guy,n.,傢伙
+Gym,n.,體育館
+Habit,n.,習慣
+Hair,n.,頭髮
+Half,n.,一半
+Halloween,n.,萬聖節
+Ham,n.,火腿
+Hamburger,n.,漢堡
+Hand,n.,手
+Hang,v.,掛
+Happen,v.,發生
+Happy,adj.,快樂的
+Hard,adj.,努力的
+Hard-work.,adj.,勤勉的
+Hate,v.,討厭
+Have,v.,有
+Head,n.,頭
+Health,n.,健康
+Healthy,adj.,健康的
+Hear,v.,聽見
+Heart,n.,心
+Heavy,adj.,重的
+Hello,int.,哈囉
+Help,v.,幫忙
+Helpful,adj.,有幫助的
+Hen,n.,母雞
+Here,adv.,這裡
+Hero,n.,英雄
+Hey,int.,嘿
+Hide,v.,躲藏
+High,adj.,高的
+Hike,v.,健行
+Hill,n.,小山
+Hippo,n.,河馬
+History,n.,歷史
+Hit,v.,擊中
+Hobby,n.,嗜好
+Hold,v.,握住
+Holiday,n.,假日
+Home,n.,家
+Homework,n.,作業
+Honest,adj.,誠實的
+Honey,n.,蜂蜜
+Hop,v.,跳
+Hope,v.,希望
+Horse,n.,馬
+Hospital,n.,醫院
+Hot,adj.,熱的
+Hot dog,n.,熱狗
+Hotel,n.,飯店
+Hour,n.,小時
+House,n.,房屋
+Housewife,n.,家庭主婦
+Housework,n.,家事
+How,adv.,如何
+However,adv.,然而
+Hug,v.,擁抱
+Hundred,num.,百
+Hungry,adj.,飢餓的
+Hunt,v.,打獵
+Hurry,v.,趕忙
+Hurt,v.,受傷
+Husband,n.,丈夫
+I,pron.,我
+Ice,n.,冰
+Ice cream,n.,冰淇淋
+Idea,n.,主意
+If,conj.,如果
+Important,adj.,重要的
+In,prep.,在...裡面
+Inside,prep.,在...內部
+Interes.,adj.,有趣的
+Invite,v.,邀請
+Island,n.,島嶼
+It,pron.,它
+January,n.,一月
+Job,n.,工作
+Join,v.,加入
+Juice,n.,果汁
+Jump,v.,跳躍
+Keep,v.,保持
+Key,n.,鑰匙
+Kilo,n.,公斤
+Kind,n.,種類
+King,n.,國王
+Kitchen,n.,廚房
+Kite,n.,風箏
+Know,v.,知道
+Knowled.,n.,知識
+Lake,n.,湖
+Land,n.,土地
+Language,n.,語言
+Large,adj.,大的
+Last,adj.,最後的
+Late,adj.,遲的
+Laugh,v.,笑
+Learn,v.,學習
+Leave,v.,離開
+Left,n.,左邊
+Leg,n.,腿
+Lemon,n.,檸檬
+Lesson,n.,課
+Let,v.,讓
+Letter,n.,信
+Library,n.,圖書館
+Life,n.,生活
+Light,n.,光
+Like,v.,喜歡
+Lion,n.,獅子
+Listen,v.,聽
+Little,adj.,小的
+Live,v.,居住
+Long,adj.,長的
+Look,v.,看
+Lose,v.,遺失
+Love,v.,愛
+Lucky,adj.,幸運的
+Lunch,n.,午餐
+Make,v.,製作
+Man,n.,男人
+Many,adj.,許多的
+Map,n.,地圖
+Market,n.,市場
+Math,n.,數學
+Matter,n.,事情
+Meal,n.,一餐
+Meat,n.,肉
+Medicine,n.,藥
+Meet,v.,遇見
+Menu,n.,菜單
+Milk,n.,牛奶
+Minute,n.,分鐘
+Mistake,n.,錯誤
+Moment,n.,片刻
+Monday,n.,星期一
+Money,n.,錢
+Month,n.,月份
+Moon,n.,月亮
+Mother,n.,母親
+Mountain,n.,山
+Movie,n.,電影
+Music,n.,音樂
+Must,aux.,必須
+Name,n.,名字
+Near,prep.,附近
+Need,v.,需要
+Never,adv.,從不
+New,adj.,新的
+News,n.,消息
+Next,adj.,下一個
+Night,n.,晚上
+No,adj.,沒有
+Noon,n.,中午
+North,n.,北方
+Nose,n.,鼻子
+Not,adv.,不
+Note,n.,筆記
+Now,adv.,現在
+Number,n.,號碼
+Nurse,n.,護士
+Of,prep.,...的
+Office,n.,辦公室
+Often,adv.,時常
+Old,adj.,老的
+On,prep.,在...上
+Once,adv.,一次
+One,num.,一
+Only,adv.,只
+Open,v.,打開
+Or,conj.,或
+Orange,n.,橘色
+Paper,n.,紙
+Parent,n.,父母
+Park,n.,公園
+Party,n.,派對
+Pass,v.,通過
+Pay,v.,付錢
+Pen,n.,筆
+Pencil,n.,鉛筆
+People,n.,人們
+Pet,n.,寵物
+Photo,n.,相片
+Piano,n.,鋼琴
+Picnic,n.,野餐
+Picture,n.,圖片
+Pig,n.,豬
+Pizza,n.,披薩
+Place,n.,地方
+Plan,n.,計畫
+Plant,n.,植物
+Play,v.,玩
+Please,adv.,請
+Police,n.,警察
+Pool,n.,泳池
+Poor,adj.,貧窮的
+Popular,adj.,受歡迎的
+Post office,n.,郵局
+Practice,v.,練習
+Prepare,v.,準備
+Price,n.,價格
+Problem,n.,問題
+Proud,adj.,驕傲的
+Push,v.,推
+Put,v.,放
+Question,n.,問題
+Quick,adj.,快的
+Quiet,adj.,安靜的
+Rabbit,n.,兔子
+Race,n.,賽跑
+Radio,n.,收音機
+Rain,n.,雨
+Read,v.,讀
+Ready,adj.,準備好的
+Real,adj.,真的
+Red,n.,紅色
+Remem.,v.,記得
+Rest,v.,休息
+Restau.,n.,餐廳
+Rice,n.,米飯
+Rich,adj.,富有的
+Ride,v.,騎
+Right,n.,右邊
+River,n.,河
+Road,n.,路
+Room,n.,房間
+Rule,n.,規則
+Run,v.,跑
+Sad,adj.,悲傷的
+Safe,adj.,安全的
+Salad,n.,沙拉
+Same,adj.,相同的
+Saturday,n.,星期六
+Say,v.,說
+School,n.,學校
+Sea,n.,海
+Season,n.,季節
+Seat,n.,座位
+Second,num.,第二
+See,v.,看
+Sell,v.,賣
+Send,v.,寄
+Sentence,n.,句子
+Share,v.,分享
+She,pron.,她
+Ship,n.,船
+Shirt,n.,襯衫
+Shoe,n.,鞋子
+Shop,n.,商店
+Short,adj.,短的
+Should,aux.,應該
+Shout,v.,喊
+Show,v.,秀
+Sick,adj.,生病的
+Simple,adj.,簡單的
+Sing,v.,唱歌
+Sister,n.,姊妹
+Sit,v.,坐
+Sky,n.,天空
+Sleep,v.,睡覺
+Slow,adj.,慢的
+Small,adj.,小的
+Smart,adj.,聰明的
+Smile,v.,微笑
+Snake,n.,蛇
+Snow,n.,雪
+So,conj.,所以
+Soccer,n.,足球
+Some,adj.,一些
+Son,n.,兒子
+Song,n.,歌
+Soon,adv.,不久
+Sorry,adj.,抱歉
+Sound,n.,聲音
+Soup,n.,湯
+South,n.,南方
+Space,n.,空間
+Speak,v.,說
+Special,adj.,特別的
+Spend,v.,花費
+Sport,n.,運動
+Spring,n.,春天
+Stand,v.,站
+Star,n.,星星
+Start,v.,開始
+Station,n.,車站
+Stay,v.,停留
+Steak,n.,牛排
+Still,adv.,仍然
+Stop,v.,停止
+Store,n.,商店
+Story,n.,故事
+Street,n.,街道
+Strong,adj.,強壯的
+Student,n.,學生
+Study,v.,讀書
+Subject,n.,科目
+Table,n.,桌子
+Take,v.,拿
+Talk,v.,講話
+Tall,adj.,高的
+Tea,n.,茶
+Teach,v.,教
+Teacher,n.,老師
+Team,n.,隊伍
+Teleph.,n.,電話
+Televis.,n.,電視
+Tell,v.,告訴
+Ten,num.,十
+Test,n.,考試
+Than,conj.,比
+Thank,v.,謝謝
+That,pron.,那個
+The,art.,這
+Then,adv.,然後
+There,adv.,那裡
+They,pron.,他們
+Thing,n.,事情
+Think,v.,想
+This,pron.,這個
+Three,num.,三
+Time,n.,時間
+Tired,adj.,累的
+To,prep.,去
+Today,n.,今天
+Together,adv.,一起
+Tomor.,n.,明天
+Too,adv.,太
+Toy,n.,玩具
+Train,n.,火車
+Tree,n.,樹
+Trip,n.,旅行
+Try,v.,嘗試
+Turn,v.,轉
+Two,num.,二
+Umbrella,n.,雨傘
+Uncle,n.,叔叔
+Under,prep.,在...下
+Unders.,v.,了解
+Use,v.,使用
+Usually,adv.,通常
+Vacation,n.,假期
+Vegeta.,n.,蔬菜
+Very,adv.,非常
+Visit,v.,參觀
+Voice,n.,聲音
+Wait,v.,等
+Wake,v.,醒
+Walk,v.,走
+Wall,n.,牆
+Want,v.,想
+Warm,adj.,溫暖的
+Wash,v.,洗
+Watch,v.,看
+Water,n.,水
+We,pron.,我們
+Wear,v.,穿
+Weather,n.,天氣
+Week,n.,週
+Weekend,n.,週末
+Welcome,adj.,歡迎
+Well,adv.,好
+What,pron.,什麼
+When,conj.,何時
+Where,adv.,哪裡
+Which,pron.,哪一個
+White,n.,白色
+Who,pron.,誰
+Why,adv.,為什麼
+Wife,n.,妻子
+Will,aux.,將
+Win,v.,贏
+Wind,n.,風
+Window,n.,窗戶
+Winter,n.,冬天
+With,prep.,和
+Woman,n.,女人
+Wonder.,adj.,極好的
+Word,n.,字
+Work,v.,工作
+World,n.,世界
+Worry,v.,擔心
+Write,v.,寫
+Wrong,adj.,錯的
+Year,n.,年
+Yellow,n.,黃色
+Yes,adv.,是
+Yester.,n.,昨天
+You,pron.,你
+Young,adj.,年輕的
+Zebra,n.,斑馬
+Zero,num.,零
+Zoo,n.,動物園`;
+
+// --- Audio Controller ---
+class AudioController {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmOscs = [];
+        this.isPlayingBgm = false;
+        // Check for speech synthesis support
+        this.speechEnabled = 'speechSynthesis' in window;
+    }
+
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+            this.stopBGM();
+            if (this.speechEnabled) window.speechSynthesis.cancel();
+        } else if (gameActive) {
+            this.startBGM();
+        }
+        return this.muted;
+    }
+
+    playTone(freq, type, duration, vol=0.1) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    }
+
+    playShoot() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(400, this.ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.1);
+    }
+
+    playHit() {
+        this.playTone(150, 'square', 0.2, 0.2);
+    }
+
+    playKill() {
+        this.playTone(800, 'sine', 0.1, 0.1);
+    }
+
+    playLearned() {
+        const now = this.ctx.currentTime;
+        this.playTone(440, 'sine', 0.3, 0.1); 
+        setTimeout(() => this.playTone(554, 'sine', 0.3, 0.1), 100); 
+        setTimeout(() => this.playTone(659, 'sine', 0.4, 0.1), 200); 
+    }
+    
+    playBomb() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(800, this.ctx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.8);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.8);
+    }
+
+    playGameOver() {
+        this.stopBGM();
+        this.playTone(300, 'sawtooth', 0.5);
+        setTimeout(() => this.playTone(250, 'sawtooth', 0.5), 400);
+        setTimeout(() => this.playTone(200, 'sawtooth', 1.0), 800);
+    }
+
+    startBGM() {
+        if (this.muted || !this.ctx || this.isPlayingBgm) return;
+        this.isPlayingBgm = true;
+        this.scheduleNote();
+    }
+
+    stopBGM() {
+        this.isPlayingBgm = false;
+        if(this.timerID) clearTimeout(this.timerID);
+    }
+
+    scheduleNote() {
+        if (!this.isPlayingBgm) return;
+        
+        const tempo = 120;
+        const secondsPerBeat = 60 / tempo;
+        const now = this.ctx.currentTime;
+        
+        const notes = [110, 110, 130, 110, 146, 110, 130, 98]; 
+        const noteIndex = Math.floor(Date.now() / (secondsPerBeat * 1000 / 2)) % notes.length;
+        
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = notes[noteIndex];
+        
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(now + 0.2);
+
+        this.timerID = setTimeout(() => this.scheduleNote(), secondsPerBeat * 500); 
+    }
+
+    // TTS Function
+    speak(text) {
+        if (this.muted || !this.speechEnabled) return;
+        // Cancel previous to avoid queue buildup
+        window.speechSynthesis.cancel();
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US'; 
+        utterance.rate = 0.9; // Slightly slower
+        utterance.volume = 1.0;
+        
+        // Try to select an English voice
+        const voices = window.speechSynthesis.getVoices();
+        const enVoice = voices.find(v => v.lang.startsWith('en'));
+        if (enVoice) utterance.voice = enVoice;
+
+        window.speechSynthesis.speak(utterance);
+    }
+}
+
+// --- Game Variables ---
+let canvas, ctx;
+let audioCtrl;
+let words = [];
+let availableWords = [];
+let enemies = [];
+let particles = [];
+let floaters = []; 
+let lastTime = 0;
+let spawnTimer = 0;
+let score = 0;
+let health = 100;
+let combo = 0;
+let gameActive = false;
+let slowMoActive = false;
+let slowMoTimer = 0;
+let skillCooldown = 0;
+
+let bombCharge = 0; 
+const BOMB_MAX = 5;
+let learnedCountForBomb = 0;
+
+let mouseX = 0, mouseY = 0;
+let difficultyMultiplier = 1;
+let wordsDefeated = 0;
+
+const SPAWN_RATE_BASE = 2500; 
+let spawnRate = SPAWN_RATE_BASE;
+const GRAVITY_BASE = 0.2; 
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz";
+
+// --- Initialization ---
+function init() {
+    canvas = document.getElementById('gameCanvas');
+    ctx = canvas.getContext('2d');
+    audioCtrl = new AudioController();
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    parseData();
+    createMenu();
+
+    canvas.addEventListener('mousemove', e => {
+        const rect = canvas.getBoundingClientRect();
+        mouseX = e.clientX - rect.left;
+        mouseY = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', handleClick);
+    canvas.addEventListener('touchstart', handleTouch, {passive: false});
+    window.addEventListener('keydown', handleKey);
+
+    // Load voices proactively
+    if (window.speechSynthesis) {
+        window.speechSynthesis.getVoices();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+function toggleMute() {
+    const isMuted = audioCtrl.toggleMute();
+    document.getElementById('volume-btn').innerText = isMuted ? "🔇" : "🔊";
+}
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+
+function parseData() {
+    const lines = rawData.split('\n');
+    words = lines.map(line => {
+        const parts = line.split(',');
+        if (parts.length >= 3) {
+            return {
+                en: parts[0].trim(),
+                pos: parts[1].trim(),
+                cn: parts[2].trim()
+            };
+        }
+        return null;
+    }).filter(w => w !== null);
+}
+
+function createMenu() {
+    const groups = [
+        { label: 'A - C', range: ['a', 'c'] },
+        { label: 'D - G', range: ['d', 'g'] },
+        { label: 'H - L', range: ['h', 'l'] },
+        { label: 'M - P', range: ['m', 'p'] },
+        { label: 'Q - S', range: ['q', 's'] },
+        { label: 'T - Z', range: ['t', 'z'] }
+    ];
+
+    const container = document.getElementById('group-selector');
+    groups.forEach((group, index) => {
+        const label = document.createElement('label');
+        label.className = 'checkbox-label';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = index;
+        checkbox.checked = true;
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(group.label));
+        container.appendChild(label);
+    });
+}
+
+function startGame() {
+    audioCtrl.init(); 
+    
+    const checkboxes = document.querySelectorAll('#group-selector input:checked');
+    if (checkboxes.length === 0) {
+        alert("請至少選擇一個字母群組！");
+        return;
+    }
+
+    const ranges = Array.from(checkboxes).map(cb => {
+        const idx = parseInt(cb.value);
+        const groups = [
+            ['a', 'c'], ['d', 'g'], ['h', 'l'], 
+            ['m', 'p'], ['q', 's'], ['t', 'z']
+        ];
+        return groups[idx];
+    });
+
+    availableWords = words.filter(w => {
+        const firstChar = w.en.charAt(0).toLowerCase();
+        return ranges.some(r => firstChar >= r[0] && firstChar <= r[1]);
+    });
+
+    if (availableWords.length === 0) {
+        alert("選定的範圍內沒有單字！");
+        return;
+    }
+
+    enemies = [];
+    particles = [];
+    floaters = [];
+    score = 0;
+    health = 100;
+    combo = 0;
+    wordsDefeated = 0;
+    spawnRate = SPAWN_RATE_BASE;
+    difficultyMultiplier = 1;
+    slowMoActive = false;
+    skillCooldown = 0;
+    
+    bombCharge = 0;
+    learnedCountForBomb = 0;
+    updateBombUI();
+
+    document.getElementById('menu-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    gameActive = true;
+    audioCtrl.startBGM();
+    updateUI();
+}
+
+function showMenu() {
+    document.getElementById('menu-screen').classList.remove('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    gameActive = false;
+    audioCtrl.stopBGM();
+}
+
+function gameOver() {
+    gameActive = false;
+    audioCtrl.playGameOver();
+    document.getElementById('final-score').innerText = score;
+    document.getElementById('final-stats').innerText = `已學會單字: ${wordsDefeated}`;
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+// --- Enemy Logic ---
+
+class Enemy {
+    constructor(wordObj, xPos) {
+        this.wordObj = wordObj;
+        this.correctWord = wordObj.en;
+        this.chinese = wordObj.cn;
+        this.y = -60;
+        this.x = xPos;
+        this.speed = (GRAVITY_BASE + Math.random() * 0.2) * difficultyMultiplier;
+        
+        this.isBoss = (wordsDefeated > 0 && wordsDefeated % 10 === 0);
+        if (this.isBoss) {
+            this.speed *= 0.8;
+            this.scale = 1.5;
+        } else {
+            this.scale = 1;
+        }
+
+        // New state for success animation
+        this.isDefeated = false;
+        this.defeatTimer = 0;
+
+        this.letters = [];
+        this.constructLetters();
+    }
+
+    constructLetters() {
+        let chars = this.correctWord.split('');
+        let distractorCount = this.isBoss ? Math.floor(Math.random() * 2) + 3 : Math.floor(Math.random() * 2) + 1;
+        
+        for (let i = 0; i < distractorCount; i++) {
+            let randChar = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+            let insertPos = Math.floor(Math.random() * (chars.length + 1));
+            chars.splice(insertPos, 0, { char: randChar, isDistractor: true, id: Math.random() });
+        }
+
+        this.letters = chars.map(c => {
+            if (typeof c === 'object') return c;
+            return { char: c, isDistractor: false, id: Math.random() };
+        });
+
+        this.calculateWidth();
+    }
+
+    calculateWidth() {
+        const fontSize = 24 * this.scale;
+        ctx.font = `bold ${fontSize}px "Noto Sans Mono", monospace`;
+        let totalWidth = 0;
+        // If defeated, we render the full string, so calculate that width
+        if (this.isDefeated) {
+            totalWidth = ctx.measureText(this.correctWord).width;
+        } else {
+            this.letters.forEach(l => {
+                l.width = ctx.measureText(l.char).width + 5;
+                totalWidth += l.width;
+            });
+        }
+        this.width = totalWidth;
+    }
+
+    update(dt) {
+        // Handle Defeated State (Delay)
+        if (this.isDefeated) {
+            this.defeatTimer += dt;
+            this.y -= 0.5; // Float up slightly
+            // Expire after 1 second (1000ms)
+            if (this.defeatTimer > 1000) return 'remove_success';
+            return false;
+        }
+
+        let currentSpeed = this.speed;
+        if (slowMoActive) currentSpeed *= 0.2;
+
+        this.y += currentSpeed;
+
+        if (this.isBoss) {
+            this.x += Math.sin(this.y * 0.02) * 1;
+        }
+
+        // Keep within bounds
+        if (this.x < 10) this.x = 10;
+        if (this.x + this.width > canvas.width - 10) this.x = canvas.width - this.width - 10;
+
+        if (this.y > canvas.height) return 'remove_fail';
+        return false;
+    }
+
+    draw() {
+        const fontSize = 24 * this.scale;
+        ctx.textBaseline = 'top';
+
+        // Draw Chinese meaning above
+        ctx.fillStyle = "#aaa";
+        ctx.font = `${16 * this.scale}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(this.chinese, this.x + this.width / 2, this.y - 35 * this.scale);
+
+        if (this.isDefeated) {
+            // Draw Success State (Green, Full Word)
+            ctx.font = `bold ${fontSize * 1.2}px "Courier New", monospace`; // Slightly larger
+            ctx.fillStyle = "#39ff14"; // Neon Green
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#39ff14";
+            ctx.fillText(this.correctWord, this.x + this.width / 2, this.y);
+            ctx.shadowBlur = 0;
+            return;
+        }
+
+        // Normal Draw
+        // Background hint for boss
+        if (this.isBoss) {
+            ctx.fillStyle = "rgba(255, 0, 0, 0.1)";
+            ctx.fillRect(this.x - 10, this.y - 10, this.width + 20, fontSize + 20);
+        }
+
+        let currentX = this.x;
+        ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+        
+        this.letters.forEach(l => {
+            l.hitX = currentX;
+            l.hitY = this.y;
+            l.hitW = l.width;
+            l.hitH = fontSize;
+
+            if (l.isDistractor) {
+                ctx.fillStyle = "#ffeaea"; 
+                ctx.shadowColor = "#ff0000";
+                ctx.shadowBlur = 2;
+            } else {
+                ctx.fillStyle = "#ffffff";
+                ctx.shadowBlur = 0;
+            }
+            
+            // Re-center for individual letter drawing just in case, but left align logic here is robust
+            ctx.textAlign = 'left'; 
+            ctx.fillText(l.char, currentX, this.y);
+            ctx.shadowBlur = 0;
+
+            currentX += l.width;
+        });
+    }
+
+    checkHit(x, y) {
+        if (this.isDefeated) return null; // Can't hit if already won
+
+        let hitIndex = -1;
+        for (let i = 0; i < this.letters.length; i++) {
+            const l = this.letters[i];
+            if (x >= l.hitX && x <= l.hitX + l.hitW &&
+                y >= l.hitY && y <= l.hitY + l.hitH + 15) { 
+                hitIndex = i;
+                break;
+            }
+        }
+
+        if (hitIndex !== -1) {
+            const letter = this.letters[hitIndex];
+            if (letter.isDistractor) {
+                // KILL
+                createExplosion(letter.hitX + letter.hitW/2, letter.hitY + letter.hitH/2, "#ff0055");
+                this.letters.splice(hitIndex, 1);
+                this.calculateWidth();
+                score += 10 + (combo * 5);
+                combo++;
+                audioCtrl.playKill();
+                checkCombo();
+                
+                if (!this.letters.some(l => l.isDistractor)) {
+                    this.defeat();
+                    // Return special status to indicate phase change, not immediate array removal
+                    return 'defeated';
+                }
+                return 'hit';
+            } else {
+                // MISS (Hit correct letter)
+                createExplosion(letter.hitX + letter.hitW/2, letter.hitY + letter.hitH/2, "#fff");
+                health -= 10;
+                combo = 0;
+                audioCtrl.playHit();
+                shakeScreen();
+                spawnFloater(x, y, "-10 HP", "#ff0000");
+                return 'miss';
+            }
+        }
+        return null;
+    }
+
+    defeat() {
+        this.isDefeated = true;
+        
+        // Trigger Audio and Effects
+        spawnFloater(this.x + this.width/2, this.y - 20, "我已經學會了!", "#39ff14", 20);
+        audioCtrl.playLearned();
+        audioCtrl.speak(this.correctWord); // Speak English
+
+        wordsDefeated++;
+        score += 50;
+        health = Math.min(health + 5, 100);
+        
+        // Bomb Charging Logic
+        learnedCountForBomb++;
+        if (learnedCountForBomb >= 5) {
+            learnedCountForBomb = 0;
+            if (bombCharge < BOMB_MAX) {
+                bombCharge++;
+                updateBombUI();
+            }
+        }
+
+        if (wordsDefeated % 5 === 0) {
+            difficultyMultiplier += 0.05;
+            spawnRate = Math.max(800, spawnRate - 50);
+        }
+        
+        // Re-calculate width for centering the full word
+        this.calculateWidth();
+    }
+}
+
+// --- Effects ---
+function createExplosion(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+        particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8,
+            life: 1.0,
+            color: color
+        });
+    }
+}
+
+function spawnFloater(x, y, text, color, fontSize=16) {
+    floaters.push({
+        x: x,
+        y: y,
+        text: text,
+        color: color,
+        life: 0,
+        size: fontSize
+    });
+}
+
+function shakeScreen() {
+    ctx.save();
+    let dx = Math.random() * 10 - 5;
+    let dy = Math.random() * 10 - 5;
+    ctx.translate(dx, dy);
+    setTimeout(() => { ctx.restore(); }, 50);
+}
+
+// --- Skills ---
+function activateSlowMo() {
+    if (skillCooldown <= 0) {
+        slowMoActive = true;
+        slowMoTimer = 3000; 
+        skillCooldown = 15000;
+        document.getElementById('skill-slow').disabled = true;
+        document.body.style.filter = "sepia(0.5)";
+        audioCtrl.playTone(600, 'sine', 0.5); 
+    }
+}
+
+function activateBomb() {
+    if (bombCharge >= BOMB_MAX) {
+        bombCharge = 0;
+        updateBombUI();
+        
+        audioCtrl.playBomb();
+        
+        const flash = document.createElement('div');
+        flash.style.position = 'absolute';
+        flash.style.top = '0'; flash.style.left = '0';
+        flash.style.width = '100%'; flash.style.height = '100%';
+        flash.style.backgroundColor = 'white';
+        flash.style.opacity = '0.8';
+        flash.style.zIndex = '20';
+        flash.style.transition = 'opacity 0.5s';
+        document.body.appendChild(flash);
+        setTimeout(() => { flash.style.opacity = '0'; setTimeout(()=>flash.remove(), 500); }, 50);
+
+        // Kill distractor letters in all enemies
+        enemies.forEach(e => {
+            if (!e.isDefeated) {
+                e.letters = e.letters.filter(l => !l.isDistractor);
+                e.defeat(); 
+            }
+        });
+    }
+}
+
+function updateBombUI() {
+    const btn = document.getElementById('skill-bomb');
+    const bar = document.getElementById('bomb-bar');
+    const status = document.getElementById('bomb-status');
+    
+    const pct = (bombCharge / BOMB_MAX) * 100;
+    bar.style.width = `${pct}%`;
+    status.innerText = `${bombCharge}/${BOMB_MAX}`;
+    
+    if (bombCharge >= BOMB_MAX) {
+        btn.disabled = false;
+        btn.classList.add('ready');
+    } else {
+        btn.disabled = true;
+        btn.classList.remove('ready');
+    }
+}
+
+// --- Input Handling ---
+function handleClick(e) {
+    if (!gameActive) return;
+    audioCtrl.playShoot();
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    processInput(x, y);
+}
+
+function handleTouch(e) {
+    if (!gameActive) return;
+    e.preventDefault();
+    audioCtrl.playShoot();
+    const rect = canvas.getBoundingClientRect();
+    const x = e.touches[0].clientX - rect.left;
+    const y = e.touches[0].clientY - rect.top;
+    processInput(x, y);
+}
+
+function handleKey(e) {
+    if (e.code === 'Space' && gameActive) {
+        activateBomb();
+    }
+}
+
+function processInput(x, y) {
+    let hitSomething = false;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const result = enemies[i].checkHit(x, y);
+        
+        // Modified Logic: We only mark hit true. We do NOT splice here.
+        // Removal is handled in update loop.
+        if (result === 'defeated' || result === 'hit' || result === 'miss') {
+            hitSomething = true;
+            break;
+        }
+    }
+    
+    if (!hitSomething) {
+        combo = 0;
+        updateUI();
+    }
+    updateUI();
+}
+
+// --- Main Loop ---
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = timestamp - lastTime;
+    lastTime = timestamp;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (gameActive) {
+        // Spawning with Overlap Check
+        spawnTimer += dt;
+        if (spawnTimer > spawnRate) {
+            if (availableWords.length > 0) {
+                let w = availableWords[Math.floor(Math.random() * availableWords.length)];
+                let tempEnemy = new Enemy(w, 0); 
+                let spawnSuccess = false;
+
+                for (let attempts = 0; attempts < 10; attempts++) {
+                    let randX = Math.random() * (canvas.width - tempEnemy.width - 20) + 10;
+                    let overlap = false;
+                    for (let e of enemies) {
+                        if (randX < e.x + e.width + 20 && randX + tempEnemy.width + 20 > e.x) {
+                            if (e.y < 100) {
+                                overlap = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!overlap) {
+                        tempEnemy.x = randX;
+                        enemies.push(tempEnemy);
+                        spawnTimer = 0;
+                        spawnSuccess = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Skills Update
+        if (slowMoActive) {
+            slowMoTimer -= dt;
+            const bar = document.getElementById('slow-bar');
+            bar.style.width = `${(slowMoTimer/3000)*100}%`;
+            
+            if (slowMoTimer <= 0) {
+                slowMoActive = false;
+                document.body.style.filter = "none";
+            }
+        }
+        if (skillCooldown > 0) {
+            skillCooldown -= dt;
+            const btn = document.getElementById('skill-slow');
+            const txt = document.getElementById('skill-cooldown');
+            const bar = document.getElementById('slow-bar');
+            
+            btn.disabled = true;
+            txt.innerText = Math.ceil(skillCooldown/1000) + "s";
+            bar.style.width = `${((15000-skillCooldown)/15000)*100}%`;
+        } else if (!slowMoActive) {
+            const btn = document.getElementById('skill-slow');
+            const txt = document.getElementById('skill-cooldown');
+            btn.disabled = false;
+            txt.innerText = "READY";
+            document.getElementById('slow-bar').style.width = "100%";
+        }
+
+        // Update & Draw Enemies
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            const status = e.update(dt);
+            e.draw();
+
+            if (status === 'remove_fail') {
+                // Fell off screen
+                health -= 20;
+                shakeScreen();
+                spawnFloater(canvas.width/2, canvas.height - 100, "Missed! -20 HP", "#ff0055", 24);
+                enemies.splice(i, 1);
+                combo = 0;
+                audioCtrl.playHit();
+                updateUI();
+            } else if (status === 'remove_success') {
+                // Defeated animation finished
+                enemies.splice(i, 1);
+            }
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 0.05;
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.life;
+            ctx.fillRect(p.x, p.y, 4, 4);
+            ctx.globalAlpha = 1.0;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Floating Text
+        for (let i = floaters.length - 1; i >= 0; i--) {
+            const f = floaters[i];
+            f.y -= 1;
+            f.life += dt;
+            ctx.fillStyle = f.color;
+            ctx.font = `bold ${f.size}px "Noto Sans TC"`;
+            ctx.shadowColor = "black";
+            ctx.shadowBlur = 4;
+            ctx.fillText(f.text, f.x, f.y);
+            ctx.shadowBlur = 0;
+            if (f.life > 1000) floaters.splice(i, 1);
+        }
+
+        drawCrosshair(mouseX, mouseY);
+
+        if (health <= 0) {
+            gameOver();
+        }
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+function drawCrosshair(x, y) {
+    ctx.strokeStyle = "#00ffcc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.moveTo(x - 25, y);
+    ctx.lineTo(x + 25, y);
+    ctx.moveTo(x, y - 25);
+    ctx.lineTo(x, y + 25);
+    ctx.stroke();
+    ctx.fillStyle = "#ff0055";
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function updateUI() {
+    document.getElementById('score-display').innerText = `SCORE: ${score}`;
+    document.getElementById('health-display').innerText = `HP: ${Math.max(0, health)}%`;
+    checkCombo();
+}
+
+function checkCombo() {
+    const el = document.getElementById('combo-display');
+    if (combo > 1) {
+        el.innerText = `${combo} COMBO!`;
+        // 修正：限制最大縮放為 1.5 倍 (原本是無限變大)
+        const scale = Math.min(1 + combo * 0.05, 1.5);
+        el.style.transform = `scale(${scale})`;
+        el.style.transformOrigin = "left bottom"; // 確保從左下角放大
+    } else {
+        el.innerText = "";
+        el.style.transform = "scale(1)";
+    }
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
